@@ -1,0 +1,23 @@
+{
+  "name": "insidepadel-media",
+  "version": "1.0.0",
+  "description": "Sistema multi-agente de monitoreo de Twitter/X y generación automática de contenido para InsidePadel",
+  "private": true,
+  "scripts": {
+    "dev:dashboard": "cd dashboard && npm run dev",
+    "dev:scheduler": "node scheduler/index.js",
+    "scraper:test": "node scripts/playwright/twitter-scraper.js",
+    "twitter:setup": "node scripts/playwright/twitter-poster.js setup",
+    "twitter:test-post": "node scripts/playwright/twitter-poster.js test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "node-cron": "^3.0.3",
+    "playwright": "^1.40.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

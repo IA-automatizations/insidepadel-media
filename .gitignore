@@ -1,0 +1,7 @@
+node_modules/
+.env
+.sessions/
+dashboard/.next/
+dashboard/node_modules/
+*.log
+.DS_Store

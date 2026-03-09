@@ -1,0 +1,213 @@
+# ============================================
+# InsidePadel Media - Herramientas OpenClaw
+# ============================================
+# Definición de tools disponibles para los agentes
+
+tools:
+  # --- Scraping ---
+  - name: scrape_twitter_accounts
+    description: "Ejecuta el scraper de Twitter para todas las cuentas activas"
+    type: http
+    method: POST
+    url: "{{SCHEDULER_URL}}/trigger"
+    headers:
+      x-secret: "{{SCHEDULER_SECRET}}"
+    body: {}
+    output:
+      type: json
+      fields:
+        - success: boolean
+        - message: string
+
+  # --- Gestión de cuentas ---
+  - name: get_accounts
+    description: "Obtiene la lista de cuentas monitoreadas"
+    type: supabase
+    operation: select
+    table: accounts
+    columns: "*"
+    order_by: "priority.desc, username.asc"
+
+  - name: add_account
+    description: "Agrega una nueva cuenta para monitorear"
+    type: supabase
+    operation: insert
+    table: accounts
+    input:
+      - name: username
+        type: string
+        required: true
+        description: "Nombre de usuario de Twitter (sin @)"
+      - name: display_name
+        type: string
+        required: false
+      - name: category
+        type: string
+        required: false
+        description: "Categoría: jugador, medio, club, torneo, marca"
+      - name: priority
+        type: integer
+        default: 5
+        description: "Prioridad 1-10 (10 = máxima)"
+
+  - name: toggle_account
+    description: "Activa o desactiva una cuenta de monitoreo"
+    type: supabase
+    operation: update
+    table: accounts
+    match_by: username
+    input:
+      - name: username
+        type: string
+        required: true
+      - name: is_active
+        type: boolean
+        required: true
+
+  # --- Tweets ---
+  - name: get_recent_tweets
+    description: "Obtiene tweets recolectados en las últimas N horas"
+    type: supabase
+    operation: select
+    table: tweets
+    columns: "*"
+    filters:
+      - field: scraped_at
+        operator: gte
+        value: "{{hours_ago}}"
+    order_by: "engagement_score.desc"
+    input:
+      - name: hours_ago
+        type: integer
+        default: 24
+        description: "Horas hacia atrás para filtrar"
+
+  # --- Posts ---
+  - name: save_post
+    description: "Guarda un post generado en la base de datos"
+    type: supabase
+    operation: insert
+    table: posts
+    input:
+      - name: analysis_run_id
+        type: uuid
+        required: true
+      - name: topic_summary
+        type: string
+        required: true
+      - name: twitter_text
+        type: string
+        required: true
+      - name: twitter_is_thread
+        type: boolean
+        default: false
+      - name: twitter_thread
+        type: json
+        required: false
+      - name: twitter_hashtags
+        type: json
+        required: false
+      - name: instagram_caption
+        type: string
+        required: false
+      - name: instagram_hashtags
+        type: string
+        required: false
+      - name: instagram_image_suggestion
+        type: string
+        required: false
+
+  - name: update_post_status
+    description: "Actualiza el estado de aprobación de un post"
+    type: supabase
+    operation: update
+    table: posts
+    match_by: id
+    input:
+      - name: id
+        type: uuid
+        required: true
+      - name: approval_status
+        type: string
+        required: true
+        description: "pending, approved, rejected, modified"
+      - name: user_modification
+        type: string
+        required: false
+
+  # --- Publicación ---
+  - name: post_to_twitter
+    description: "Publica un tweet o hilo en Twitter/X"
+    type: http
+    method: POST
+    url: "{{SCHEDULER_URL}}/post/twitter"
+    headers:
+      Authorization: "Bearer {{SCHEDULER_SECRET}}"
+    input:
+      - name: text
+        type: string
+        required: true
+        description: "Texto del tweet"
+      - name: isThread
+        type: boolean
+        default: false
+      - name: tweets
+        type: array
+        required: false
+        description: "Array de textos para hilo"
+    output:
+      type: json
+      fields:
+        - success: boolean
+        - url: string
+
+  # --- WhatsApp ---
+  - name: send_whatsapp
+    description: "Envía un mensaje por WhatsApp al administrador"
+    type: http
+    method: POST
+    url: "{{WPPCONNECT_URL}}/api/{{WPPCONNECT_SESSION}}/send-message"
+    headers:
+      Authorization: "Bearer {{WPPCONNECT_TOKEN}}"
+    input:
+      - name: message
+        type: string
+        required: true
+        description: "Texto del mensaje a enviar"
+    body:
+      phone: "{{WHATSAPP_TARGET_NUMBER}}"
+      isGroup: false
+      message: "{{message}}"
+
+  # --- Agentes ---
+  - name: update_agent_cron
+    description: "Actualiza la expresión cron de un agente"
+    type: supabase
+    operation: update
+    table: agents
+    match_by: name
+    input:
+      - name: name
+        type: string
+        required: true
+      - name: cron_expression
+        type: string
+        required: true
+        description: "Expresión cron (ej: '0 */4 * * *' para cada 4 horas)"
+
+  - name: get_agent_logs
+    description: "Obtiene los logs recientes de un agente específico"
+    type: supabase
+    operation: select
+    table: logs
+    columns: "*"
+    filters:
+      - field: agent_name
+        operator: eq
+        value: "{{agent_name}}"
+    order_by: "created_at.desc"
+    limit: 50
+    input:
+      - name: agent_name
+        type: string
+        required: true
